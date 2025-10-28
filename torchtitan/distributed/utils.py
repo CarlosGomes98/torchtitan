@@ -146,42 +146,53 @@ def set_determinism(
         torch.distributed.broadcast(seed_tensor, src=0)
         seed = seed_tensor.to("cpu").view(torch.uint64).item()
 
+    if c10d.get_world_size() > 1:
+        seed += world_mesh.get_rank()
+        seed %= 2**64
+        logger.debug(f"Global rank {c10d.get_rank()} using seed: {seed}")
+        # # The native RNGs and python RNG may not be important, except for the 1-D PP case, but we seed them for consistency.
+        torch.manual_seed(seed)
+        # PYTHONHASHSEED can be a decimal number in the range [0, 2**32 - 1]
+        os.environ["PYTHONHASHSEED"] = str(seed % 2**32)
+
+
     # Set distinct seed for each rank in mesh dimensions, with dimension name provdied by `distinct_seed_mesh_dim`
     # For PP + SPMD cases, we want to separate the world into the SPMD mesh and the PP mesh,
     # and choose a unique seed for each rank on the PP mesh.
     # TODO(jianiw): We could further extend this to support mutiple distinct dimensions instead of just one.
-    if (
-        c10d.get_world_size() > 1
-        and distinct_seed_mesh_dim in world_mesh.mesh_dim_names
-    ):
-        distinct_mesh = world_mesh[distinct_seed_mesh_dim]
-        seed += distinct_mesh.get_local_rank()
-        seed %= 2**64
+    # if c10d.get_world_size() > 1:
+    #     if distinct_seed_mesh_dim in world_mesh.mesh_dim_names:
+    #         distinct_mesh = world_mesh[distinct_seed_mesh_dim]
+    #         seed += distinct_mesh.get_local_rank()
+    #     else:
+    #         distinct_mesh = world_mesh
+    #         seed += c10d.get_rank()
 
-        logger.debug(
-            f"{distinct_seed_mesh_dim} rank {distinct_mesh.get_local_rank()}, Global rank {c10d.get_rank()} using seed: {seed}"
-        )
-        duplicate_seed_mesh = list(
-            filter(
-                lambda name: name != distinct_seed_mesh_dim, world_mesh.mesh_dim_names
-            )
-        )
-        duplicate_seed_mesh = (
-            world_mesh[duplicate_seed_mesh] if len(duplicate_seed_mesh) else None
-        )
-    else:
-        duplicate_seed_mesh = world_mesh
-        logger.debug(f"Global Rank {c10d.get_rank()} using seed: {seed}")
+    #     seed %= 2**64
+    #     logger.debug(
+    #         f"{distinct_seed_mesh_dim} rank {distinct_mesh.get_local_rank()}, Global rank {c10d.get_rank()} using seed: {seed}"
+    #     )
+    #     duplicate_seed_mesh = list(
+    #         filter(
+    #             lambda name: name != distinct_seed_mesh_dim, world_mesh.mesh_dim_names
+    #         )
+    #     )
+    #     duplicate_seed_mesh = (
+    #         world_mesh[duplicate_seed_mesh] if len(duplicate_seed_mesh) else None
+    #     )
+    # else:
+    #     duplicate_seed_mesh = world_mesh
+    #     logger.debug(f"Global Rank {c10d.get_rank()} using seed: {seed}")
 
-    # The native RNGs and python RNG may not be important, except for the 1-D PP case, but we seed them for consistency.
-    torch.manual_seed(seed)
-    # PYTHONHASHSEED can be a decimal number in the range [0, 2**32 - 1]
-    os.environ["PYTHONHASHSEED"] = str(seed % 2**32)
+    # # The native RNGs and python RNG may not be important, except for the 1-D PP case, but we seed them for consistency.
+    # torch.manual_seed(seed)
+    # # PYTHONHASHSEED can be a decimal number in the range [0, 2**32 - 1]
+    # os.environ["PYTHONHASHSEED"] = str(seed % 2**32)
 
-    # As long as we are not in the 1-D (PP-only) case, we will have a seed to use for all ranks of the SPMD mesh.
-    # IF PP is also used, this seed is unique per PP rank.
-    if duplicate_seed_mesh and duplicate_seed_mesh.get_coordinate() is not None:
-        torch.distributed.tensor._random.manual_seed(seed, duplicate_seed_mesh)
+    # # As long as we are not in the 1-D (PP-only) case, we will have a seed to use for all ranks of the SPMD mesh.
+    # # IF PP is also used, this seed is unique per PP rank.
+    # if duplicate_seed_mesh and duplicate_seed_mesh.get_coordinate() is not None:
+    #     torch.distributed.tensor._random.manual_seed(seed, duplicate_seed_mesh)
 
 
 def create_context_parallel_ctx(
