@@ -189,12 +189,12 @@ DATASETS = {
     ),
     "cc12m_disk": TextToImageDatasetConfig(
         path="/dataset/cc12m_disk",
-        loader=lambda path: load_from_disk(path),
+        loader=lambda path: load_from_disk(path).to_iterable_dataset(num_shards=128),
         data_processor=partial(_cc12m_wds_data_processor, include_sample_id=True),
     ),
     "cc12m_preprocessed": TextToImageDatasetConfig(
         path="/dataset/cc12m_preprocessed",
-        loader=lambda path: load_from_disk(path),
+        loader=lambda path: load_from_disk(path).to_iterable_dataset(num_shards=128),
         data_processor=_cc12m_data_processor_from_encodings,
     ),
     "cc12m_wds_30k": TextToImageDatasetConfig(
