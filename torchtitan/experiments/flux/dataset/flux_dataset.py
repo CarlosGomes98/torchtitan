@@ -254,6 +254,7 @@ class FluxDataset(IterableDataset, Stateful):
         infinite: bool = False,
         include_sample_id: bool = False,
         subset_size: int | None = None,
+        shuffle: bool = True
     ) -> None:
         # Force lowercase for consistent comparison
         dataset_name = dataset_name.lower()
@@ -264,6 +265,12 @@ class FluxDataset(IterableDataset, Stateful):
         ds = dataset_loader(path)
         if subset_size is not None:
             ds = ds.take(subset_size)
+        
+        # This is not a complete shuffle, but should be good enough.
+        # 1. Shuffles shard order.
+        # 2. Maintains a buffer of 10k samples to sample from, allowing us to keep doing continuous reads from disk.
+        if shuffle:
+            ds = ds.shuffle(buffer_size=10_000)
 
         self.dataset_name = dataset_name
 
@@ -397,6 +404,7 @@ def build_flux_train_dataloader(
         infinite=infinite,
         batch_size=job_config.training.batch_size,
         subset_size=job_config.training.subset_size,
+        shuffle=True
     )
 
 
@@ -418,6 +426,7 @@ def build_flux_val_dataloader(
         tokenizer=tokenizer,
         infinite=infinite,
         batch_size=job_config.eval.batch_size,
+        shuffle=False
     )
 
 
@@ -433,6 +442,7 @@ def _build_flux_dataloader(
     include_sample_id: bool = False,
     batch_size: int = 4,
     subset_size: int | None = None,
+    shuffle: bool = False
 ) -> ParallelAwareDataloader:
     """Build a data loader for HuggingFace datasets."""
     if job_config.encoder.t5_encoder and job_config.encoder.clip_encoder:
@@ -451,6 +461,7 @@ def _build_flux_dataloader(
         infinite=infinite,
         include_sample_id=include_sample_id,
         subset_size=subset_size,
+        shuffle=shuffle
     )
 
     return ParallelAwareDataloader(
