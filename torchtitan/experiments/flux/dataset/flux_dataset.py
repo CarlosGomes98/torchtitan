@@ -268,9 +268,9 @@ class FluxDataset(IterableDataset, Stateful):
         
         # This is not a complete shuffle, but should be good enough.
         # 1. Shuffles shard order.
-        # 2. Maintains a buffer of 10k samples to sample from, allowing us to keep doing continuous reads from disk.
+        # 2. Maintains a buffer of 100k samples to sample from, allowing us to keep doing continuous reads from disk.
         if shuffle:
-            ds = ds.shuffle(buffer_size=10_000, seed=job_config.training.seed)
+            ds = ds.shuffle(buffer_size=100_000, seed=job_config.training.seed)
 
         self.dataset_name = dataset_name
 
