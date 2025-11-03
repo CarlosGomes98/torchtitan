@@ -70,7 +70,7 @@ class FluxTrainer(Trainer):
             self.device,
             job_config.training.seed,
             job_config.training.deterministic,
-            distinct_seed_mesh_dim=["dp_replicate", "dp_shard"],
+            distinct_seed_mesh_dims=["dp_replicate", "dp_shard"],
         )
 
         self._dtype = TORCH_DTYPE_MAP[job_config.training.mixed_precision_param]
